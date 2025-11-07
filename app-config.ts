@@ -2,7 +2,7 @@ import type { AppConfig } from './lib/types';
 
 export const APP_CONFIG_DEFAULTS: AppConfig = {
   companyName: '10xDS',
-  pageTitle: 'AvatarAI',
+  pageTitle: 'VoiceAI',
   pageDescription: 'A voice agent built with LiveKit',
 
   supportsChatInput: true,

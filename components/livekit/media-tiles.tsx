@@ -74,10 +74,9 @@ function useIsShort(height = 570) {
 }
 
 interface MediaTilesProps {
-  chatOpen: boolean;
 }
 
-export function MediaTiles({ chatOpen }: MediaTilesProps) {
+export function MediaTiles() {
   const {
     state: agentState,
     audioTrack: agentAudioTrack,
@@ -92,7 +91,7 @@ export function MediaTiles({ chatOpen }: MediaTilesProps) {
 
   const agentAnimate = {
     ...animationProps.animate,
-    scale: chatOpen || isMobile ? 1 : 3,
+    scale: 1,
     transition,
   };
 
@@ -110,8 +109,8 @@ export function MediaTiles({ chatOpen }: MediaTilesProps) {
             animate={agentAnimate}
             transition={transition}
             state={agentState}
-            audioTrack={agentAudioTrack} // smaller height
-            className={cn(chatOpen ? 'h-[80px]' : 'h-auto w-full')}
+            audioTrack={agentAudioTrack}
+            className="h-[80px]"
           />
         )}
         {isAvatar && (
@@ -124,19 +123,11 @@ export function MediaTiles({ chatOpen }: MediaTilesProps) {
               transition={transition}
               videoTrack={agentVideoTrack}
               state={agentState}
-              className={cn(
-                chatOpen
-                  ? isShort
-                    ? 'h-28 w-28'
-                    : 'h-40 w-40'
-                  : isMobile // When mobile, we want to remove the border
-                    ? 'h-80 w-80'
-                    : 'h-auto w-full',
-                // When mobile, we want to remove the border
-                isMobile && 'border-0 ring-0 outline-none'
+              className={cn(isShort ? 'h-28 w-28' : 'h-40 w-40',
+                isMobile && 'border-0 ring-0 outline-none h-80 w-80'
               )}
             />
-            {micTrack && (!chatOpen || !isMobile) && (
+            {micTrack && !isMobile && (
               <div className="flex w-full justify-center">
                 <VoiceVisualizer
                   trackRef={micTrack}

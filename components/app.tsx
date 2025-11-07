@@ -18,50 +18,12 @@ interface AppProps {
   appConfig: AppConfig;
 }
 
-const SESSION_DURATION_MS = 10 * 60 * 1000; // 15 minutes
-
 export function App({ appConfig }: AppProps) {
   const room = useMemo(() => new Room(), []);
   const [sessionStarted, setSessionStarted] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
 
-  const { refreshConnectionDetails, existingOrRefreshConnectionDetails } =
-    useConnectionDetails(appConfig);
-
-  // ✅ Check for login session on the client after initial render to avoid hydration mismatch.
-  useEffect(() => {
-    try {
-      const sessionData = localStorage.getItem('loginSession');
-      if (!sessionData) {
-        setIsLoggedIn(false);
-        return;
-      }
-      const { expiresAt } = JSON.parse(sessionData);
-      if (Date.now() < expiresAt) {
-        setIsLoggedIn(true);
-      } else {
-        localStorage.removeItem('loginSession');
-        setIsLoggedIn(false);
-      }
-    } catch (e) {
-      console.error('Could not parse login session:', e);
-      setIsLoggedIn(false);
-    }
-  }, []);
-
-  // ✅ Pre-fetch token
-  useEffect(() => {
-    existingOrRefreshConnectionDetails()
-      .then(() => {})
-      .catch(() => toastAlert({ title: 'Failed to get connection token' }));
-  }, [existingOrRefreshConnectionDetails]);
-
-  const handleLoginSuccess = () => {
-    const expiresAt = Date.now() + SESSION_DURATION_MS;
-    localStorage.setItem('loginSession', JSON.stringify({ expiresAt }));
-    setIsLoggedIn(true);
-  };
+  const { refreshConnectionDetails, existingOrRefreshConnectionDetails } = useConnectionDetails(appConfig);
 
   // ✅ Handle disconnect and device errors
   useEffect(() => {
@@ -95,51 +57,28 @@ export function App({ appConfig }: AppProps) {
       // enable mic after successful connection but keep it muted
       await room.localParticipant.setMicrophoneEnabled(true);
 
-      // Wait for the agent's video track to become available, with retries.
-      let attempts = 0;
-      const maxAttempts = 4;
-      while (attempts < maxAttempts) {
-        try {
-          await new Promise<void>((resolve, reject) => {
-            const timeout = setTimeout(() => {
-              reject(new Error('Agent video timed out'));
-            }, 10000); // 10-second timeout per attempt
+      // Wait for the agent to join the room.
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          reject(new Error('Agent join timed out'));
+        }, 100000); // 10-second timeout
 
-            const onTrackSubscribed = (
-              track: Track,
-              publication: TrackPublication,
-              participant: Participant
-            ) => {
-              if (participant.isAgent && track.kind === Track.Kind.Video) {
-                clearTimeout(timeout);
-                room.off(RoomEvent.TrackSubscribed, onTrackSubscribed);
-                resolve();
-              }
-            };
-
-            // Check if agent is already in the room
-            for (const p of room.remoteParticipants.values()) {
-              if (p.isAgent) {
-                const videoPub = p.getTrackPublication(Track.Source.Camera);
-                if (videoPub?.isSubscribed) {
-                  clearTimeout(timeout);
-                  return resolve();
-                }
-              }
-            }
-
-            room.on(RoomEvent.TrackSubscribed, onTrackSubscribed);
-          });
-          // If the promise resolves, we have the video, so break the loop.
-          break;
-        } catch (error) {
-          attempts++;
-          console.warn(`Attempt ${attempts} to get agent video failed. Retrying...`);
-          if (attempts >= maxAttempts) {
-            throw error; // Re-throw the error after the last attempt.
+        const onParticipantConnected = (participant: Participant) => {
+          if (participant.isAgent) {
+            clearTimeout(timeout);
+            room.off(RoomEvent.ParticipantConnected, onParticipantConnected);
+            resolve();
           }
+        };
+
+        // Check if agent is already in the room
+        if (Array.from(room.remoteParticipants.values()).some((p) => p.isAgent)) {
+          clearTimeout(timeout);
+          return resolve();
         }
-      }
+
+        room.on(RoomEvent.ParticipantConnected, onParticipantConnected);
+      });
 
       // ✅ finally move to session view
       setSessionStarted(true);
@@ -147,7 +86,7 @@ export function App({ appConfig }: AppProps) {
     } catch (err) {
       console.error('Connection failed:', err);
       const errorMessage =
-        err instanceof Error && err.message.includes('Agent video timed out')
+        err instanceof Error && err.message.includes('Agent join timed out')
           ? 'Agent failed to join. Please try again.'
           : 'Failed to connect. Please try again.';
       toastAlert({ title: errorMessage });
@@ -163,8 +102,6 @@ export function App({ appConfig }: AppProps) {
       {/* Welcome screen */}
       <MotionWelcome
         key="welcome"
-        isLoggedIn={isLoggedIn}
-        onLoginSuccess={handleLoginSuccess}
         onStartCall={handleStartCall}
         isConnecting={isConnecting}
         disabled={sessionStarted}

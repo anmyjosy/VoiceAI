@@ -1,50 +1,71 @@
 'use client';
 
-import * as React from 'react';
-import { Track } from 'livekit-client';
-import { useRemoteParticipants } from '@livekit/components-react';
-import { ChatTextIcon, PhoneDisconnectIcon } from '@phosphor-icons/react/dist/ssr';
+import React, { useCallback, useState } from 'react';
+import { useLocalParticipant, useRemoteParticipants } from '@livekit/components-react';
+import {
+  MicrophoneIcon,
+  MicrophoneSlashIcon,
+  PhoneDisconnectIcon,
+} from '@phosphor-icons/react/dist/ssr';
 import { Button } from '@/components/ui/button';
 import { Toggle } from '@/components/ui/toggle';
 import { AppConfig } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { TrackToggle } from '../track-toggle';
 import { UseAgentControlBarProps, useAgentControlBar } from './hooks/use-agent-control-bar';
 
 export interface AgentControlBarProps
   extends React.HTMLAttributes<HTMLDivElement>,
     UseAgentControlBarProps {
+  chatOpen?: boolean;
   capabilities: Pick<AppConfig, 'supportsChatInput' | 'supportsVideoInput' | 'supportsScreenShare'>;
+  isTurnInProgress?: boolean;
   onChatOpenChange?: (open: boolean) => void;
   onDisconnect?: () => void;
-  onDeviceError?: (error: { source: Track.Source; error: Error }) => void;
+  onStartTurn?: () => void;
+  onDeviceError?: (error: { source: string; error: Error }) => void;
 }
 
-/**
- * A control bar specifically designed for voice assistant interfaces
- */
 export function AgentControlBar({
   capabilities,
   saveUserChoices = true,
   className,
-  onChatOpenChange,
   onDisconnect,
+  onStartTurn,
+  chatOpen,
+  onChatOpenChange,
+  isTurnInProgress = false,
   ...props
 }: AgentControlBarProps) {
-  const participants = useRemoteParticipants();
-  const [chatOpen, setChatOpen] = React.useState(false);
+  const { localParticipant } = useLocalParticipant();
+  const remoteParticipants = useRemoteParticipants();
+  const agentParticipant = remoteParticipants.find((p) => p.identity === 'ptt-agent');
+
+  const [isMicrophoneEnabled, setIsMicrophoneEnabled] = useState(true);
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
+
   const controls: UseAgentControlBarProps['controls'] = {
     microphone: capabilities.supportsVideoInput,
     chat: capabilities.supportsChatInput,
   };
-  const isAgentAvailable = participants.some((p) => p.isAgent);
 
-  const [isDisconnecting, setIsDisconnecting] = React.useState(false);
-
-  const { visibleControls, microphoneToggle, handleDisconnect } = useAgentControlBar({
+  const { visibleControls, handleDisconnect } = useAgentControlBar({
     controls,
     saveUserChoices,
   });
+
+  const handleStartTurn = useCallback(async () => {
+    if (!agentParticipant || !localParticipant) return;
+    onStartTurn?.();
+    try {
+      await localParticipant.performRpc({
+        destinationIdentity: agentParticipant.identity,
+        method: 'start_turn',
+        payload: '',
+      });
+    } catch (error) {
+      console.error(`Failed to call start_turn`, error);
+    }
+  }, [agentParticipant, localParticipant, onStartTurn]);
 
   const onLeave = async () => {
     setIsDisconnecting(true);
@@ -53,67 +74,64 @@ export function AgentControlBar({
     onDisconnect?.();
   };
 
-  React.useEffect(() => {
-    onChatOpenChange?.(chatOpen);
-  }, [chatOpen, onChatOpenChange]);
+  const handleMicrophoneToggle = () => {
+    localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
+    setIsMicrophoneEnabled(!isMicrophoneEnabled);
+  };
 
   return (
     <div
       aria-label="Voice assistant controls"
-      className={cn('flex flex-col', className)}
+      className={cn(
+        'flex flex-col items-center justify-center rounded-xl bg-black/80 border border-zinc-800 shadow-md p-2 backdrop-blur-sm',
+        className
+      )}
       {...props}
     >
-      <div className="flex w-full items-center justify-center gap-4 rounded-xl p-1">
-        {/* Microphone */}
-        {visibleControls.microphone && (
-          <TrackToggle
-            variant="ghost"
-            source={Track.Source.Microphone}
-            pressed={microphoneToggle.enabled}
-            disabled={microphoneToggle.pending}
-            onPressedChange={microphoneToggle.toggle}
+      <div className="flex w-full items-center justify-center gap-4">
+        {/* Start Button */}
+        {visibleControls.microphone && !isTurnInProgress && (
+          <Button
+            onClick={handleStartTurn}
+            disabled={!agentParticipant}
             className={cn(
-              'flex h-12 w-12 items-center justify-center rounded-full transition',
-              // light mode
-              microphoneToggle.enabled
-                ? 'dark:bg-accent dark:text-accent-foreground bg-gray-900 text-white'
-                : 'dark:bg-accent/50 dark:text-accent-foreground bg-gray-900/70 text-white'
-            )}
-          />
-        )}
-
-        {/* Message / Chat */}
-        {visibleControls.chat && (
-          <Toggle
-            variant="ghost"
-            aria-label="Toggle chat"
-            pressed={chatOpen}
-            onPressedChange={setChatOpen}
-            disabled={!isAgentAvailable}
-            className={cn(
-              'flex h-12 w-12 items-center justify-center rounded-full transition',
-              // light mode
-              chatOpen
-                ? 'dark:bg-accent dark:text-accent-foreground bg-gray-900 text-white'
-                : 'dark:bg-accent/50 dark:text-accent-foreground bg-gray-900/70 text-white'
+              'h-10 w-28 rounded-full border-0 bg-gradient-to-r from-teal-500 to-teal-600 text-white text-sm font-medium',
+              'transition-all duration-300 hover:brightness-110 hover:scale-105 active:scale-95'
             )}
           >
-            <ChatTextIcon weight="bold" size={24} />
+            START
+          </Button>
+        )}
+
+        {/* Mic Toggle */}
+        {visibleControls.microphone && (
+          <Toggle
+            pressed={isMicrophoneEnabled}
+            onPressedChange={handleMicrophoneToggle}
+            className={cn(
+              'flex h-10 w-10 items-center justify-center rounded-full border border-zinc-700 text-white transition-all duration-300 hover:text-white',
+              isMicrophoneEnabled
+                ? 'bg-gradient-to-r from-teal-500 to-teal-600'
+                : 'bg-zinc-800 hover:bg-zinc-700 text-white'
+            )}
+          >
+            {isMicrophoneEnabled ? <MicrophoneIcon size={20} /> : <MicrophoneSlashIcon size={20} />}
           </Toggle>
         )}
 
         {/* End Call */}
         {visibleControls.leave && (
           <Button
-            variant="destructive"
             onClick={onLeave}
             disabled={isDisconnecting}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition hover:bg-red-700"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-md transition-all duration-300 hover:brightness-110 hover:scale-105 active:scale-95"
           >
-            <PhoneDisconnectIcon weight="bold" size={24} />
+            <PhoneDisconnectIcon weight="bold" size={20} />
           </Button>
         )}
       </div>
     </div>
   );
 }
+
+export default AgentControlBar;

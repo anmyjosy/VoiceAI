@@ -51,8 +51,8 @@ export const ChatEntry = ({
         className={cn(
           'max-w-4/5 rounded-[20px] p-2',
           isUser
-            ? `text-primary-foreground dark:bg-primary ml-auto bg-blue-300`
-            : 'mr-auto bg-slate-200 text-slate-900 dark:bg-[gray] dark:text-[white]'
+            ? `ml-auto bg-gradient-to-r from-teal-500 to-teal-600 text-white`
+            : 'mr-auto bg-white text-black dark:bg-white dark:text-black'
         )}
       >
         {message}
