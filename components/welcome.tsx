@@ -155,32 +155,64 @@ export const Welcome = ({
               <p className="text-xs text-gray-400">Log in to start your voice session</p>
             </div>
 
-            {/* Email Input */}
-            <div className="mb-4">
-              <label className="mb-1.5 block text-xs font-medium text-gray-300">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
-                placeholder="you@example.com"
-                className="w-full rounded-lg border border-teal-500/30 bg-slate-800/50 px-3 py-2.5 pl-9 text-sm text-white placeholder-gray-500 focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/40 focus:outline-none"
-              />
-              
-            </div>
+            {/* Email input */}
+<div className="relative mb-4">
+  <label className="mb-1.5 block text-xs font-medium text-gray-300">
+    Email Address
+  </label>
+  <div className="relative">
+    <input
+      type="email"
+      placeholder="you@example.com"
+      value={email}
+      onChange={(e) => setEmail(e.target.value)}
+      onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+      className="w-full rounded-lg border border-teal-500/30 bg-slate-800/50 px-3 py-2.5 pl-9 text-sm text-white placeholder-gray-500 transition-all focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/40 focus:outline-none"
+    />
+    <svg
+      className="absolute top-2.5 left-3 h-4 w-4 text-teal-400"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"
+      />
+    </svg>
+  </div>
+</div>
 
-            {/* Password Input */}
-            <div className="mb-5">
-              <label className="mb-1.5 block text-xs font-medium text-gray-300">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
-                placeholder="••••••••"
-                className="w-full rounded-lg border border-teal-500/30 bg-slate-800/50 px-3 py-2.5 pl-9 text-sm text-white placeholder-gray-500 focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/40 focus:outline-none"
-              />
-            </div>
+{/* Password input */}
+<div className="relative mb-5">
+  <label className="mb-1.5 block text-xs font-medium text-gray-300">Password</label>
+  <div className="relative">
+    <input
+      type="password"
+      value={password}
+      onChange={(e) => setPassword(e.target.value)}
+      onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+      placeholder="••••••••"
+      className="w-full rounded-lg border border-teal-500/30 bg-slate-800/50 px-3 py-2.5 pl-9 text-sm text-white placeholder-gray-500 transition-all focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/40 focus:outline-none"
+    />
+    <svg
+      className="absolute top-2.5 left-3 h-4 w-4 text-teal-400"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+      />
+    </svg>
+  </div>
+</div>
+
 
             {/* Login Button */}
             <button
