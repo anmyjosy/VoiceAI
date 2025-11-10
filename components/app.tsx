@@ -18,16 +18,54 @@ interface AppProps {
   appConfig: AppConfig;
 }
 
+const SESSION_DURATION_MS = 10 * 60 * 1000; // 15 minutes
+
 export function App({ appConfig }: AppProps) {
   const room = useMemo(() => new Room(), []);
   const [sessionStarted, setSessionStarted] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
 
-  const { refreshConnectionDetails, existingOrRefreshConnectionDetails } = useConnectionDetails(appConfig);
+  const { refreshConnectionDetails, existingOrRefreshConnectionDetails } =
+    useConnectionDetails(appConfig);
+
+  // ✅ Check for login session on the client after initial render to avoid hydration mismatch.
+  useEffect(() => {
+    try {
+      const sessionData = localStorage.getItem('loginSession');
+      if (!sessionData) {
+        setIsLoggedIn(false);
+        return;
+      }
+      const { expiresAt } = JSON.parse(sessionData);
+      if (Date.now() < expiresAt) {
+        setIsLoggedIn(true);
+      } else {
+        localStorage.removeItem('loginSession');
+        setIsLoggedIn(false);
+      }
+    } catch (e) {
+      console.error('Could not parse login session:', e);
+      setIsLoggedIn(false);
+    }
+  }, []);
+
+  // ✅ Pre-fetch token
+  useEffect(() => {
+    existingOrRefreshConnectionDetails()
+      .then(() => {})
+      .catch(() => toastAlert({ title: 'Failed to get connection token' }));
+  }, [existingOrRefreshConnectionDetails]);
+
+  const handleLoginSuccess = () => {
+    const expiresAt = Date.now() + SESSION_DURATION_MS;
+    localStorage.setItem('loginSession', JSON.stringify({ expiresAt }));
+    setIsLoggedIn(true);
+  };
 
   // ✅ Handle disconnect and device errors
   useEffect(() => {
-    const onDisconnected = () => {
+    const onDisconnected: () => void = () => {
       setSessionStarted(false);
       refreshConnectionDetails();
     };
@@ -57,28 +95,42 @@ export function App({ appConfig }: AppProps) {
       // enable mic after successful connection but keep it muted
       await room.localParticipant.setMicrophoneEnabled(true);
 
-      // Wait for the agent to join the room.
-      await new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => {
-          reject(new Error('Agent join timed out'));
-        }, 100000); // 10-second timeout
+      // Wait for the agent participant to join, with retries.
+      let attempts = 0;
+      const maxAttempts = 4;
+      while (attempts < maxAttempts) {
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const timeout = setTimeout(() => {
+              reject(new Error('Agent join timed out'));
+            }, 10000); // 10-second timeout per attempt
 
-        const onParticipantConnected = (participant: Participant) => {
-          if (participant.isAgent) {
-            clearTimeout(timeout);
-            room.off(RoomEvent.ParticipantConnected, onParticipantConnected);
-            resolve();
+            const onParticipantConnected = (participant: Participant) => {
+              if (participant.isAgent) {
+                clearTimeout(timeout);
+                room.off(RoomEvent.ParticipantConnected, onParticipantConnected);
+                resolve();
+              }
+            };
+
+            // Check if agent is already in the room and resolve immediately if so.
+            if (Array.from(room.remoteParticipants.values()).some((p) => p.isAgent)) {
+              clearTimeout(timeout);
+              return resolve();
+            }
+
+            room.on(RoomEvent.ParticipantConnected, onParticipantConnected);
+          });
+          // If the promise resolves, we have the video, so break the loop.
+          break;
+        } catch (error) {
+          attempts++;
+          console.warn(`Attempt ${attempts} to get agent participant failed. Retrying...`);
+          if (attempts >= maxAttempts) {
+            throw error; // Re-throw the error after the last attempt.
           }
-        };
-
-        // Check if agent is already in the room
-        if (Array.from(room.remoteParticipants.values()).some((p) => p.isAgent)) {
-          clearTimeout(timeout);
-          return resolve();
         }
-
-        room.on(RoomEvent.ParticipantConnected, onParticipantConnected);
-      });
+      }
 
       // ✅ finally move to session view
       setSessionStarted(true);
@@ -102,6 +154,8 @@ export function App({ appConfig }: AppProps) {
       {/* Welcome screen */}
       <MotionWelcome
         key="welcome"
+        isLoggedIn={isLoggedIn}
+        onLoginSuccess={handleLoginSuccess}
         onStartCall={handleStartCall}
         isConnecting={isConnecting}
         disabled={sessionStarted}

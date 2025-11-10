@@ -1,15 +1,39 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { supabase } from '@/lib/supabase';
+import { toastAlert } from './alert-toast';
 
 interface WelcomeProps {
   disabled: boolean;
   isConnecting: boolean;
   onStartCall: () => void;
+  onLoginSuccess: () => void;
+  isLoggedIn: boolean;
 }
 
-export const Welcome = ({ disabled, isConnecting, onStartCall }: WelcomeProps) => {
+export const Welcome = ({
+  disabled,
+  isConnecting,
+  onStartCall,
+  onLoginSuccess,
+  isLoggedIn,
+}: WelcomeProps) => {
+  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  const handleLogin = async () => {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      toastAlert({ title: error.message || 'Invalid credentials' });
+    } else {
+      onLoginSuccess();
+      setIsLoginOpen(false);
+    }
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -19,7 +43,7 @@ export const Welcome = ({ disabled, isConnecting, onStartCall }: WelcomeProps) =
         disabled ? 'pointer-events-none' : ''
       )}
     >
-      {/* Soft glowing background gradient */}
+      {/* Background Glow */}
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -27,7 +51,7 @@ export const Welcome = ({ disabled, isConnecting, onStartCall }: WelcomeProps) =
         className="absolute -z-10 h-[60vh] w-[60vh] rounded-full bg-teal-500/30 blur-3xl"
       />
 
-      {/* Title section */}
+      {/* Title */}
       <motion.div
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
@@ -42,7 +66,7 @@ export const Welcome = ({ disabled, isConnecting, onStartCall }: WelcomeProps) =
         </p>
       </motion.div>
 
-      {/* Fancy button container */}
+      {/* Main Button */}
       <motion.div
         initial={{ y: 60, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
@@ -53,7 +77,7 @@ export const Welcome = ({ disabled, isConnecting, onStartCall }: WelcomeProps) =
         <Button
           variant="default"
           size="lg"
-          onClick={onStartCall}
+          onClick={isLoggedIn ? onStartCall : () => setIsLoginOpen(true)}
           disabled={isConnecting}
           className="relative z-10 flex h-14 w-60 items-center justify-center overflow-hidden rounded-2xl border-0 bg-gradient-to-r from-teal-500 to-emerald-600 text-lg font-semibold text-white shadow-lg transition-all duration-300 hover:scale-[1.03] hover:shadow-xl"
         >
@@ -81,11 +105,11 @@ export const Welcome = ({ disabled, isConnecting, onStartCall }: WelcomeProps) =
               </svg>
               Connecting...
             </>
-          ) : (
+          ) : isLoggedIn ? (
             'Start Conversation'
+          ) : (
+            'Login'
           )}
-
-          {/* glossy light swipe */}
           <motion.div
             initial={{ x: '-150%' }}
             whileHover={{ x: '150%' }}
@@ -94,6 +118,88 @@ export const Welcome = ({ disabled, isConnecting, onStartCall }: WelcomeProps) =
           />
         </Button>
       </motion.div>
+
+      {/* Teal Login Modal */}
+      {isLoginOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+          onClick={() => setIsLoginOpen(false)}
+        >
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0, y: 20 }}
+            animate={{ scale: 1, opacity: 1, y: 0 }}
+            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+            className="relative w-11/12 max-w-[360px] overflow-hidden rounded-2xl border border-teal-500/20 bg-gradient-to-br from-slate-900/90 via-teal-900/10 to-slate-900/80 p-6 shadow-2xl backdrop-blur-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="relative mb-5 text-center">
+              <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-full bg-teal-500/20">
+                <svg
+                  className="h-6 w-6 text-teal-400"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                  />
+                </svg>
+              </div>
+              <h2 className="mb-1 text-2xl font-bold text-white">Welcome Back</h2>
+              <p className="text-xs text-gray-400">Log in to start your voice session</p>
+            </div>
+
+            {/* Email Input */}
+            <div className="mb-4">
+              <label className="mb-1.5 block text-xs font-medium text-gray-300">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+                placeholder="you@example.com"
+                className="w-full rounded-lg border border-teal-500/30 bg-slate-800/50 px-3 py-2.5 pl-9 text-sm text-white placeholder-gray-500 focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/40 focus:outline-none"
+              />
+              
+            </div>
+
+            {/* Password Input */}
+            <div className="mb-5">
+              <label className="mb-1.5 block text-xs font-medium text-gray-300">Password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+                placeholder="••••••••"
+                className="w-full rounded-lg border border-teal-500/30 bg-slate-800/50 px-3 py-2.5 pl-9 text-sm text-white placeholder-gray-500 focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/40 focus:outline-none"
+              />
+            </div>
+
+            {/* Login Button */}
+            <button
+              onClick={handleLogin}
+              className="mb-3 w-full rounded-lg bg-gradient-to-r from-teal-500 to-emerald-500 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-teal-500/30 transition-all hover:scale-[1.02] hover:brightness-110 active:scale-[0.98]"
+            >
+              Login
+            </button>
+
+            {/* Close Button */}
+            <button
+              onClick={() => setIsLoginOpen(false)}
+              className="absolute top-3 right-3 text-gray-400 transition-colors hover:text-white"
+            >
+              ✕
+            </button>
+          </motion.div>
+        </motion.div>
+      )}
     </motion.div>
   );
 };
